@@ -23,3 +23,10 @@
 - 已同步 work/out、根目录、/sdcard/Download、/sdcard/Download/skp_device；设备模块主二进制已替换
   （备份 /sdcard/Download/skp_device/backup-before-faker-hookup/）
 - 未重启生效；装 faker 后开机看 /data/local/tmp/nyaz_skp_boot.log 的 `zygisk module exposed:` 和 `/data/zygisk_trace.log`
+
+
+## 适配完成（2026-12-23 22:45，NyaZygisk SKP 侧）
+- 结论：无需改 faker 二进制。faker zygisk so 用 `getModuleDir()` fd 相对路径读 `config/config.toml` 与 `data/*`；NyaZygisk 开机脚本把 SKRoot 模块的 `config/data/cache` 软链进 `/data/adb/modules/<id>/` 并 chcon system_file 后即可工作。
+- sepolicy.rule 追加 zygote 读 `build_bootimage_prop`、`vendor_default_prop` 的 file 权限（cow 应用 ro.bootimage.*/ro.vendor.* 时需要）。
+- 实测：`com.chunqiunativecheck` 配 xiaomi_10 → 春秋 Native Check 显示设备 “Xiaomi M2001J2E”。
+- 仍需 SKZygisk Pro host 的只剩 faker 主 so 的 kernel_getprop_sync/kernel_cpuinfo_sync 与 WebUI 状态（host_sync=false 照旧）。

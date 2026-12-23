@@ -18,9 +18,9 @@ kernel 6.6.118-android15-8，SKRoot Pro 环境）。
 - `dist/LSPosed-SKP-v2.2.3-7983-skp.31-device.zip`
   - sha256 `dbe4330259d9148ef8a3e39bb5a14c657b3a40cfc5cdcec8f5db77653d96f2ee`
 - `dist/NyaZygiskSKP-v2.7.2-508-conv34-device.zip`（含 uidguard，最新）
-  - sha256 `917fb81a911fa33476a01c8c743b7ec0baf4d4c349f1c0ef26ba5bf7a09565a0`
-  - 内含：`bin/skp_uidguard`；`libNyaZygiskSKP.so` = 1,200,848 B
-    sha256 `6f0c1dbfe87f1aa6a786501865aa350d3fd175d4280091fb08b519199edee791`
+  - sha256 `4f2e6636f623a16561616aca4baa87e3e6faf5285824de8a6d8c1d524436678d`
+  - 内含：`bin/skp_uidguard`；`libNyaZygiskSKP.so` = 1,201,648 B
+    sha256 `c808335737353b1115c5fb514e522b067ae4284192f6d542d6797bb8daf15a74`
 - `SHA256SUMS`
 
 ## 目录
@@ -48,7 +48,10 @@ clang-18 --target=aarch64-linux-android24 \
 
 ## 备注
 
-- `NOTE-faker-compat-20261223.md`：SKdevice_faker Pro（zgyisk 部件标准 `zygisk_module_entry`，
-  但注册 `skzygisk.pro.host.v1`，依赖 SKZygisk Pro 宿主）与 NyaZygisk 栈不适配的结论。
+- `NOTE-faker-compat-20261223.md`：SKdevice_faker Pro 适配记录。faker 的 zygisk 部件通过
+  `getModuleDir()` 读 `/data/adb/modules/<id>/` 下的 `config/config.toml`、`data/*`；
+  NyaZygisk 开机脚本现把 SKRoot 模块的 `config/data/cache` 软链进该目录并 chcon system_file，
+  sepolicy 增补 zygote 读 `build_bootimage_prop`/`vendor_default_prop`，zygisk 侧 hook 已生效；
+  faker 主 so 的 kernel_getprop_sync 仍需 SKZygisk Pro host。
 - 设备侧改动：NyaZygisk SKP 开机脚本会在 `/data/adb/modules/` 下自动挂载 SKRoot 里带
   `zygisk/arm64-v8a.so` 的模块（和 zygisk_lsposed 同机制）。

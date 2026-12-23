@@ -46,3 +46,13 @@ Installed via SKRoot SDK install_module at 2026-12-23 19:27:
 - 设备模块目录已就地更新（主二进制 + bin/skp_uidguard），旧件备份 /sdcard/Download/skp_device/backup-before-uidguard/
 - 现场未重启：手动起了 /data/local/tmp/skp_uidguard (pid 30205) + `dumpsys batterystats --reset`
   → dumpsys 里假 uid 行 132 → 0，之后新假 uid 在 ≤100ms 内被删（/data/local/tmp/skp_uidguard.log）
+
+
+## Rebuild 4 (2026-12-23 22:45) — SKdevice_faker Pro 适配
+- 根因：faker 的 `zygisk/arm64-v8a.so` 通过 Zygisk API `getModuleDir()` 取 `/data/adb/modules/<id>` 的 dirfd，再 `openat(fd, "config/config.toml")`、`openat(fd, "data/...")` 读配置/写日志；SKRoot 模块真实 `config/data` 在 `/data/JPk.../modules/<id>/`，之前只软链了 `zygisk/`，preAppSpecialize 读不到 config → 不生效。
+- `nyaz_skp.cpp` 开机脚本暴露逻辑：每个带 `zygisk/arm64-v8a.so` 的 SKRoot 模块都 `ln -sfn config data cache` 到 `/data/adb/modules/<id>/` 并 `chcon` system_file；不再因 `zygisk` 已存在而跳过。
+- `sepolicy.rule` 追加：`allow zygote build_bootimage_prop file { getattr open read map }`、`allow zygote vendor_default_prop file { getattr open read map }`。
+- 新 `libNyaZygiskSKP.so` 1,201,648 B sha256 `c808335737353b1115c5fb514e522b067ae4284192f6d542d6797bb8daf15a74`；新 zip sha256 `4f2e6636f623a16561616aca4baa87e3e6faf5285824de8a6d8c1d524436678d`（1,087,265B）。
+- 现网免重启验证：手动给 `/data/adb/modules/d8F4k9M2p7Q1v6X3n5R0t2Y8w4C7b9H1/` 软链 `config/data/cache`，给 `com.chunqiunativecheck` 配 xiaomi_10 后，春秋 Native Check 显示“设备 Xiaomi M2001J2E”（原 Xiaomi 25091RP04C）；应用两条 sepolicy 后 denied 消失、值不变。
+- 已就地替换设备 SKRoot 模块主程序与 sepolicy.rule（备份 `/sdcard/Download/skp_device/backup-before-faker-adapt/`）。下次重启由新脚本自动挂软链。
+- 仍限制：faker 主 so 的 host 侧 kernel_getprop_sync / kernel_cpuinfo_sync / host_sync 仍需 SKZygisk Pro host，WebUI 的 hostError/not_running 状态不会变；zygisk 侧按应用属性 hook 已工作。

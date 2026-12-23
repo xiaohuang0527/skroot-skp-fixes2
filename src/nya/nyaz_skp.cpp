@@ -88,21 +88,33 @@ if [ -f "$LP/zygisk/arm64-v8a.so" ]; then ln -sfn "$LP" /data/adb/modules/zygisk
 
 # 其它带 zygisk/arm64-v8a.so 的 SKRoot 模块（如 SKdevice_faker Pro：标准 zygisk_module_entry）
 # 也挂到 /data/adb/modules 下，让 NyaZygisk 的 zygisk 加载器能加载它（和 zygisk_lsposed 同一机制）。
+# 标准 Zygisk 模块用 api->getModuleDir() 拿到 /data/adb/modules/<id> 的 fd，再以
+# openat(fd, "config/config.toml")、openat(fd, "data/...") 读自己的配置与数据；SKRoot 模块的
+# 真实文件在 $(dirname "$MODDIR")/<id>/ 下，所以这里把 config/data/cache 软链进挂载目录，
+# 并把标签改成 zygote 可读的 system_file（SKdevice_faker Pro 适配我们的 zygisk 模块靠这个）。
 # 找不到就不做；模块目录名即 id。
 for zd in "$(dirname "$MODDIR")"/*/; do
   [ -f "$zd/zygisk/arm64-v8a.so" ] || continue
   zn=$(basename "$zd")
   zt=/data/adb/modules/$zn
-  if [ -e "$zt/zygisk" ]; then continue; fi
   mkdir -p "$zt" 2>/dev/null
-  if [ -f "$zd/module.prop" ]; then
-    cp -f "$zd/module.prop" "$zt/module.prop" 2>/dev/null
-  else
-    printf 'id=%s\nname=%s\nversion=v1\nversionCode=1\nauthor=SKRoot\n' "$zn" "$zn" > "$zt/module.prop" 2>/dev/null
+  if [ ! -f "$zt/module.prop" ]; then
+    if [ -f "$zd/module.prop" ]; then
+      cp -f "$zd/module.prop" "$zt/module.prop" 2>/dev/null
+    else
+      printf 'id=%s\nname=%s\nversion=v1\nversionCode=1\nauthor=SKRoot\n' "$zn" "$zn" > "$zt/module.prop" 2>/dev/null
+    fi
   fi
   ln -sfn "$zd/zygisk" "$zt/zygisk" 2>/dev/null
+  for sub in config data cache; do
+    ln -sfn "$zd/$sub" "$zt/$sub" 2>/dev/null
+  done
   chmod 755 "$zt" 2>/dev/null
   chmod 644 "$zt/module.prop" 2>/dev/null
+  # zygote 读真实目录需要 system_file 标签（/data/adb 挂载目录同步改，防 SELinux 拒绝）
+  sroot=$(dirname "$(dirname "$zd")")
+  chcon u:object_r:system_file:s0 "$sroot" "$(dirname "$zd")" 2>/dev/null
+  chcon -R u:object_r:system_file:s0 "$zd" "$zt" 2>/dev/null
   echo "   zygisk module exposed: $zn"
 done
 

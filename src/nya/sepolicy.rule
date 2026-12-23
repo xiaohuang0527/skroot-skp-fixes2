@@ -42,3 +42,5 @@ allow init system_server process ptrace
 allow shell system_server process ptrace
 allow init artd process ptrace
 allow init installd process ptrace
+allow zygote build_bootimage_prop file { getattr open read map }
+allow zygote vendor_default_prop file { getattr open read map }
